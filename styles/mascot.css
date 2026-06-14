@@ -1,0 +1,121 @@
+/* =============================================
+ *  MASCOT (Neko-chan)
+ *  Container, SVG animations, speech bubble
+ * ============================================= */
+
+.mascot-container {
+  display: flex;
+  justify-content: center;
+  padding: 12px 0 5px 0;
+  position: relative;
+  min-height: 110px;
+  flex-shrink: 0;
+}
+
+.mascot {
+  width: 90px;
+  height: 90px;
+  position: relative;
+  animation: mascotFloat 3s ease-in-out infinite;
+  cursor: pointer;
+  transition: filter 0.3s;
+}
+
+.mascot:hover {
+  filter: drop-shadow(0 0 12px var(--accent));
+}
+
+.mascot.thinking {
+  animation: mascotFloat 3s ease-in-out infinite, mascotThink 1.5s ease-in-out infinite;
+}
+
+.mascot.celebrate {
+  animation: mascotCelebrate 0.5s ease-out;
+}
+
+/* --- Speech Bubble --- */
+.mascot-speech {
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--glass);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(110, 68, 255, 0.3);
+  color: var(--accent);
+  font-size: 0.7rem;
+  padding: 3px 10px;
+  border-radius: 10px;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+
+.mascot-speech.show {
+  opacity: 1;
+}
+
+/* --- SVG Part Animations --- */
+.neko-eye-left, .neko-eye-right {
+  animation: nekoBlink 4s ease-in-out infinite;
+}
+
+.neko-tail {
+  transform-origin: 15px 65px;
+  animation: tailWag 2s ease-in-out infinite;
+}
+
+.neko-ear-left, .neko-ear-right {
+  animation: earTwitch 5s ease-in-out infinite;
+}
+
+.neko-ear-right {
+  animation-delay: 0.3s;
+}
+
+.neko-cheek-left, .neko-cheek-right {
+  animation: cheekPulse 3s ease-in-out infinite;
+}
+
+/* --- Keyframes --- */
+@keyframes mascotFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes mascotThink {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  25% { transform: translateY(-6px) rotate(-3deg); }
+  75% { transform: translateY(-6px) rotate(3deg); }
+}
+
+@keyframes mascotCelebrate {
+  0% { transform: scale(1) translateY(0); }
+  30% { transform: scale(1.15) translateY(-12px); }
+  50% { transform: scale(1.05) translateY(-4px); }
+  70% { transform: scale(1.1) translateY(-8px); }
+  100% { transform: scale(1) translateY(0); }
+}
+
+@keyframes nekoBlink {
+  0%, 42%, 44%, 96%, 100% { transform: scaleY(1); }
+  43% { transform: scaleY(0.05); }
+  97% { transform: scaleY(0.05); }
+}
+
+@keyframes tailWag {
+  0%, 100% { transform: rotate(-10deg); }
+  50% { transform: rotate(15deg); }
+}
+
+@keyframes earTwitch {
+  0%, 90%, 100% { transform: rotate(0deg); }
+  93% { transform: rotate(-8deg); }
+  96% { transform: rotate(3deg); }
+}
+
+@keyframes cheekPulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 0.8; }
+}
