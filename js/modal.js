@@ -6,7 +6,7 @@
 import { getApiKey, saveApiKey, deleteApiKey } from './api.js';
 import { showToast } from './ui.js';
 import { showMascotSpeech } from './mascot.js';
-import { STORAGE_KEY } from './config.js';
+import { STORAGE_KEY, state } from './config.js';
 
 let apiModal = null;
 let apiKeyInput = null;
@@ -62,12 +62,15 @@ export function initModal() {
     showMascotSpeech('¡Yatta! ¡Ya podemos chatear! (ﾉ◕ヮ◕)ﾉ*:･ﾟ✧');
   });
 
-  // Cancel button
+  // Cancel button — always closes the modal
   document.getElementById('modal-cancel')?.addEventListener('click', () => {
-    if (getApiKey()) {
-      hideModal();
-    } else {
-      showModalError('Necesitás una key para poder chatear, senpai~');
+    hideModal();
+    if (!getApiKey()) {
+      // Close the chat panel so the user isn't stuck with a broken chat
+      const chatPanel = document.getElementById('chat-panel');
+      if (chatPanel) chatPanel.classList.remove('open');
+      state.chatOpen = false;
+      showMascotSpeech('Cuando tengas tu key, ¡volvé a chatear! ✨');
     }
   });
 
