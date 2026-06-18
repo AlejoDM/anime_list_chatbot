@@ -200,6 +200,27 @@
   color: var(--secondary);
 }
 
+/* --- Typewriter cursor --- */
+.typewriter-cursor {
+  display: inline-block;
+  color: var(--accent);
+  animation: cursorBlink 0.7s step-end infinite;
+  margin-left: 1px;
+  font-size: 0.9em;
+  vertical-align: text-bottom;
+}
+
+@keyframes cursorBlink {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0; }
+}
+
+/* Keep plain text content inline-block to avoid layout jumps */
+.typewriter-content {
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
 /* --- Typing Indicator --- */
 .typing {
   font-style: italic;

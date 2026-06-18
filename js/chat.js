@@ -108,7 +108,7 @@ function getSystemInstruction() {
     5. Si te pide recomendaciones, prioriza los animes de la lista mencionada arriba.
     6. Sé entusiasta, usa onomatopeyas (*se emociona*, *hace un jutsu*) y emoticonos japoneses (UwU, O.O, (¬‿¬)).
     7. Usa **negritas** para títulos de anime y palabras clave, *cursiva* para onomatopeyas y acciones.
-    8. LONGITUD: Sé CONCISO. Responde en 3-5 oraciones como máximo salvo que el usuario pida explícitamente más detalle. Evita listas largas y explicaciones extensas. Sé directo y al punto.
+    8. LONGITUD: Sé natural y redactado, pero sin irte al extremo. Máximo 2-3 párrafos cortos. Evita listas interminables y explicaciones demasiado largas. Sé directo y entretenido.
     9. Al final de CADA respuesta, agrega UNA sola línea corta de cariño hacia "alejodm-chan", nuestro querido senpai creador. Varía la frase. SIEMPRE incluye "alejodm" en esa línea final.
   `;
 }
@@ -117,35 +117,99 @@ function getSystemInstruction() {
 //  MESSAGE HANDLING
 // =============================================
 
+const TYPEWRITER_SPEED_MS = 70; // ms per character
+
 /**
- * Append a message to the chat box.
+ * Build the final HTML for a Gemini message (markdown + footer).
+ */
+function buildGeminiHTML(text) {
+  let htmlContent = formatMarkdown(text);
+  if (!text.toLowerCase().includes('alejodm')) {
+    htmlContent += `<span class="senpai-footer">${getAlejodmFooter()}</span>`;
+  } else {
+    const lines = htmlContent.split('<br>');
+    const lastIdx = lines.findLastIndex(l => l.toLowerCase().includes('alejodm'));
+    if (lastIdx >= 0) {
+      lines[lastIdx] = `<span class="senpai-footer">${lines[lastIdx]}</span>`;
+      htmlContent = lines.join('<br>');
+    }
+  }
+  return htmlContent;
+}
+
+/**
+ * Append a message to the chat box instantly (for user messages or errors).
  */
 function appendMessage(text, sender) {
   if (!chatBox) return;
   const div = document.createElement('div');
   div.className = `message ${sender}`;
-
   if (sender === 'gemini') {
-    let htmlContent = formatMarkdown(text);
-    // Add alejodm footer if AI didn't include one
-    if (!text.toLowerCase().includes('alejodm')) {
-      htmlContent += `<span class="senpai-footer">${getAlejodmFooter()}</span>`;
-    } else {
-      // Style the last line with alejodm as footer
-      const lines = htmlContent.split('<br>');
-      const lastIdx = lines.findLastIndex(l => l.toLowerCase().includes('alejodm'));
-      if (lastIdx >= 0) {
-        lines[lastIdx] = `<span class="senpai-footer">${lines[lastIdx]}</span>`;
-        htmlContent = lines.join('<br>');
-      }
-    }
-    div.innerHTML = htmlContent;
+    div.innerHTML = buildGeminiHTML(text);
   } else {
     div.textContent = text;
   }
-
   chatBox.appendChild(div);
   chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+/**
+ * Append a Gemini message with a typewriter effect.
+ * Returns a Promise that resolves when typing is complete.
+ */
+function appendMessageTypewriter(text) {
+  return new Promise((resolve) => {
+    if (!chatBox) { resolve(); return; }
+
+    const div = document.createElement('div');
+    div.className = 'message gemini';
+
+    // Plain-text span typed char by char
+    const contentSpan = document.createElement('span');
+    contentSpan.className = 'typewriter-content';
+
+    // Blinking cursor
+    const cursor = document.createElement('span');
+    cursor.className = 'typewriter-cursor';
+    cursor.textContent = '▋';
+
+    div.appendChild(contentSpan);
+    div.appendChild(cursor);
+    chatBox.appendChild(div);
+
+    // Only auto-scroll if the user is already near the bottom (within 80px)
+    function scrollIfNeeded() {
+      const distFromBottom = chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight;
+      if (distFromBottom < 60) {
+        chatBox.scrollTop = chatBox.scrollHeight;
+      }
+    }
+
+    scrollIfNeeded();
+
+    let i = 0;
+    const total = text.length;
+
+    function tick() {
+      // Batch a few characters per tick so very long responses don't drag
+      const batchSize = total > 800 ? 3 : 1;
+      i = Math.min(i + batchSize, total);
+      contentSpan.textContent = text.slice(0, i);
+      scrollIfNeeded();
+
+      if (i < total) {
+        setTimeout(tick, TYPEWRITER_SPEED_MS);
+      } else {
+        // Typing done — swap plain text with formatted markdown
+        cursor.remove();
+        div.innerHTML = buildGeminiHTML(text);
+        scrollIfNeeded();
+        resolve();
+      }
+    }
+
+    setTimeout(tick, TYPEWRITER_SPEED_MS);
+  });
 }
 
 function saveMessage(text, sender) {
@@ -248,18 +312,19 @@ async function sendMessage() {
     });
 
     const data = await response.json();
-    unlockChat();
 
     // Handle HTTP errors
     if (!response.ok) {
       if ([400, 401, 403].includes(response.status)) {
+        unlockChat();
         appendMessage('¡N-Nani?! Tu API Key parece inválida, senpai... (╥_╥) Revisala en la configuración ⚙️', 'gemini');
         showToast('API Key inválida. Revisala en ⚙️', 'error');
         showMascotSpeech('¡La key no funciona! (╥_╥)');
         return;
       }
       if (response.status === 429) {
-        appendMessage('¡Gomen nasai, senpai! Alcanzamos el límite de uso gratuito. Esperá un ratito e intentá de nuevo~ (>_<)', 'gemini');
+        unlockChat();
+        appendMessage('¡Gomen nasai, senpai! Alcanzamos el límite de uso gratuito. Esperá un minutito e intentá de nuevo~ (>_<)', 'gemini');
         showToast('Límite de uso alcanzado. Esperá un momento.', 'warning');
         showMascotSpeech('¡Muchas peticiones! Descansemos~ (>_<)');
         return;
@@ -269,12 +334,15 @@ async function sendMessage() {
 
     if (data.candidates?.[0]?.content?.parts?.[0]?.text) {
       const reply = data.candidates[0].content.parts[0].text;
-      appendMessage(reply, 'gemini');
       saveMessage(reply, 'gemini');
+      // Typewriter runs while chat is still locked; unlock after it finishes
+      await appendMessageTypewriter(reply);
+      unlockChat();
       setMascotState('celebrate');
       showMascotSpeech('¡Listo! ✧(≖ ◡ ≖✿)');
       notifyBadge();
     } else {
+      unlockChat();
       appendMessage('Hmm, no pude generar una respuesta... ¿intentás de nuevo, senpai?', 'gemini');
     }
   } catch (error) {
